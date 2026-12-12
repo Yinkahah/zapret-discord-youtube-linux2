@@ -55,16 +55,12 @@
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/<ваш-логин>/zapret-discord-youtube-linux.git
+git clone https://github.com/Yinkahah/zapret-discord-youtube-linux.git
 cd zapret-discord-youtube-linux
 
 ./service.sh download-deps --default
 ./service.sh
 ```
-
-> Замените `<ваш-логин>` на свой GitHub-логин. Если вы клонировали форк
-> через GitHub, готовую команду можно скопировать кнопкой **Code**.
-
 `download-deps` скачает `nfqws`, `nfqws2`, Lua-библиотеки и набор стратегий.
 Бинарники и списки специально не хранятся в git — их не нужно коммитить.
 
@@ -72,9 +68,6 @@ cd zapret-discord-youtube-linux
 
 > 💡 **Работа без пароля:** `./service.sh setup-permissions` — настроит NOPASSWD
 > для `nft`/`iptables`, `nfqws`/`nfqws2` и `pkill`.
-
-> 💡 Если что-то не работает, сначала прочитайте раздел
-> [Поддержка и помощь](#поддержка-и-помощь).
 
 ### Требования
 
@@ -201,28 +194,6 @@ ZAPRET2_ARGS=(
 - `--new` разделяет независимые desync-профили;
 - встроенные блобы (`fake_default_tls`, `fake_default_http`,
   `fake_default_quic`) можно использовать без `--blob`.
-
-### Готовые стратегии
-
-| Файл | TCP TLS desync | Когда использовать |
-|---|---|---|
-| `general2_(FAKE_TLS_AUTO_ALT3).nfqws2` | `fake + multisplit + seqovl` | порт старой проверенной zapret1-стратегии |
-| `general3_(FAKE_TLS_MULTIDISORDER).nfqws2` | `fake + multidisorder:pos=host+1` | **по умолчанию**, победитель `blockcheck2` |
-| `general4_(FAKE_TLS_MULTISPLIT).nfqws2` | `fake + multisplit:pos=1` | если `multidisorder` не проходит |
-| `general5_(WSSIZE_FAKE_TLS_MULTIDISORDER).nfqws2` | `wssize + fake + multidisorder` | если DPI анализирует первые пакеты |
-| `general6_(FAKE_TLS_ONLY).nfqws2` | только `fake TLS` | если фрагментация ломает соединение |
-| `general_(FAKE_TLS_AUTO_ALT3).bat` | zapret1-стратегия | старый проверенный fallback |
-
-Все `.nfqws2`-стратегии сохраняют одинаковые профили QUIC, Discord/STUN UDP
-и HTTP. Отличается только обработка TCP TLS.
-
-`general3` подобрана по результатам `blockcheck2` из zapret2 v1.0.8: для
-`youtube.com`, `www.googlevideo.com` и `discord.com` на TLS 1.2/1.3 общим
-рабочим вариантом оказался `fake TLS + multidisorder:pos=host+1`.
-
-> При запуске `blockcheck2` от непривилегированного пользователя задавайте
-> `WS_UID`/`WS_GID` (например, `WS_UID=1000 WS_GID=1000`), иначе `nfqws2`
-> может не прочитать блобы и списки проекта.
 
 ### Переключение стратегий
 
