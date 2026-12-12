@@ -450,9 +450,9 @@ start_nfqws() {
 # Использует глобальные переменные из conf.env: interface, gamefiltertcp, gamefilterudp, strategy
 # Требует: REPO_DIR, NFQWS_PATH, STOP_SCRIPT
 run_zapret() {
-    # Остановка предыдущего экземпляра
+    # Остановка предыдущего экземпляра и очистка правил всех бэкендов
     stop_nfqws
-    firewall_clear
+    firewall_clear_all
     sleep 1
 
     # Установка USE_GAME_FILTER

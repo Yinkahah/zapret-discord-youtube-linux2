@@ -37,6 +37,10 @@ TESTED_COUNT=0
 SUCCESS_COUNT=0
 FAILED_COUNT=0
 
+RUN_PID=""                        # PID временного `service.sh run ...`
+RUN_ACTIVE=false                  # true, пока временный запуск не очищен
+SERVICE_ACTIVE=false              # true, если сервис был запущен до теста
+
 # ═══════════════════════════════════════════════════════════
 # ФУНКЦИИ: Работа со стратегиями
 # ═══════════════════════════════════════════════════════════
@@ -70,15 +74,58 @@ get_name_from_entry() {
 # ФУНКЦИИ: Управление zapret
 # ═══════════════════════════════════════════════════════════
 
+# Остановить временный `service.sh run ...` и его дочерний `sleep infinity`.
+# Важно: SIGKILL не даёт trap внутри service.sh выполнить stop_zapret и
+# случайно убить уже запущенный системный сервис. Демоны nfqws/nfqws2
+# и правила файрвола очищаются отдельно через `service.sh kill`.
+cleanup_run() {
+    local pid="${RUN_PID:-}"
+    RUN_PID=""
+
+    if [[ -n "$pid" ]]; then
+        # Сначала дочерний sleep, иначе после смерти родителя он останется сиротой.
+        pkill -KILL -P "$pid" 2>/dev/null || true
+        kill -KILL "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
+
+    if [[ "$RUN_ACTIVE" == true ]]; then
+        RUN_ACTIVE=false
+        "$SERVICE_SCRIPT" kill >/dev/null 2>&1 || true
+    fi
+}
+
 stop_zapret() {
-    "$SERVICE_SCRIPT" kill 2>/dev/null
-    sleep 1
+    local had_active="$RUN_ACTIVE"
+    cleanup_run
+    if [[ "$had_active" != true ]]; then
+        "$SERVICE_SCRIPT" kill >/dev/null 2>&1 || true
+    fi
+    sleep 0.5
 }
 
 run_strategy() {
     local strategy_name="$1"
-    # Запускаем через service.sh run с параметрами
+    local i
+
+    # На случай, если предыдущий временный запуск не был очищен.
+    cleanup_run
+
+    # Запускаем через service.sh run с параметрами.
     "$SERVICE_SCRIPT" run -s "$strategy_name" -i any >/dev/null 2>&1 &
+    RUN_PID=$!
+    RUN_ACTIVE=true
+
+    # Ждём появления nfqws/nfqws2, но не дольше ~3 секунд.
+    for ((i=0; i<30; i++)); do
+        if pgrep -x nfqws >/dev/null 2>&1 || pgrep -x nfqws2 >/dev/null 2>&1; then
+            break
+        fi
+        if ! kill -0 "$RUN_PID" 2>/dev/null; then
+            break
+        fi
+        sleep 0.1
+    done
     sleep "$WAIT_TIME"
 }
 
@@ -87,6 +134,16 @@ launch_strategy() {
     local strategy_name="$1"
     "$SERVICE_SCRIPT" run -s "$strategy_name" -i any
 }
+
+on_interrupt() {
+    echo ""
+    echo "Прервано, очищаю временные процессы..."
+    cleanup_run
+    exit 130
+}
+
+trap on_interrupt INT TERM
+trap cleanup_run EXIT
 
 # ═══════════════════════════════════════════════════════════
 # ФУНКЦИИ: Проверка YouTube
@@ -244,11 +301,18 @@ if [[ $MAX_STRATEGY -eq 0 ]]; then
 fi
 
 # Проверка без zapret
-echo "Проверяем доступность YouTube без zapret..."
-if check_youtube_full; then
-    echo ""
-    echo -e "${GREEN}✓${NC} YouTube уже доступен. Ничего делать не нужно."
-    exit 0
+# Если сервис уже запущен, проверять бессмысленно: YouTube будет доступен
+# именно через zapret, и скрипт ошибочно завершится без тестов.
+if "$SERVICE_SCRIPT" service status 2>/dev/null | grep -qE 'активен|active|up \(pid\)'; then
+    SERVICE_ACTIVE=true
+    echo "Сервис zapret уже запущен — проверка доступности без обхода пропущена."
+else
+    echo "Проверяем доступность YouTube без zapret..."
+    if check_youtube_full; then
+        echo ""
+        echo -e "${GREEN}✓${NC} YouTube уже доступен. Ничего делать не нужно."
+        exit 0
+    fi
 fi
 
         echo ""
@@ -308,7 +372,12 @@ if [[ $SUCCESS_COUNT -gt 0 ]]; then
     
     if [[ -z "$input" ]]; then
         # Enter - просто выходим
-        :
+        echo ""
+        if [[ "$SERVICE_ACTIVE" == true ]]; then
+            echo "Обход остановлен. Вернуть сохранённую стратегию: ./service.sh service restart"
+        else
+            echo "Обход остановлен."
+        fi
     elif [[ "$input" =~ ^[sS]([0-9]+)$ ]]; then
         # s + номер - сохранить в conf.env
         num="${BASH_REMATCH[1]}"

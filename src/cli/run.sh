@@ -193,7 +193,7 @@ run_daemon() {
 stop_zapret() {
     log "Остановка nfqws/nfqws2..."
     stop_nfqws
-    log "Очистка правил файрвола..."
-    firewall_clear
+    log "Очистка правил файрвола (nftables + iptables)..."
+    firewall_clear_all
     log "Очистка завершена."
 }

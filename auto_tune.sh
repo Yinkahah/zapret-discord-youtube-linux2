@@ -6,6 +6,8 @@
 #
 # Тестирование идёт через `service.sh run -s <strategy>` (временный запуск),
 # без изменения установленного systemd-сервиса и без перезаписи conf.env.
+# Перед первой проверкой останавливает nfqws/nfqws2 и очищает правила
+# nftables/iptables, а после теста возвращает установленный сервис.
 # =============================================================================
 
 set -u
@@ -36,6 +38,8 @@ FAIL_FAST=true
 SERVICE_WAS_ACTIVE=false
 SERVICE_RESTORED=false
 TEST_PID=""
+TEST_ACTIVE=false
+FOREGROUND_PID=""
 LAST_DETAIL=""
 CURRENT_STRATEGY=""
 
@@ -278,14 +282,52 @@ esac
 # -----------------------------------------------------------------------------
 # Временный запуск/остановка стратегии
 # -----------------------------------------------------------------------------
-stop_test_strategy() {
-    if [[ -n "$TEST_PID" ]] && kill -0 "$TEST_PID" 2>/dev/null; then
-        kill -TERM "$TEST_PID" 2>/dev/null || true
-        wait "$TEST_PID" 2>/dev/null || true
-    fi
-    TEST_PID=""
+daemons_running() {
+    pgrep -x nfqws >/dev/null 2>&1 || pgrep -x nfqws2 >/dev/null 2>&1
+}
+
+# Остановить nfqws/nfqws2 и убрать правила nftables/iptables.
+# `service.sh kill` завершает оба демона и очищает все бэкенды файрвола.
+kill_bypass() {
+    local i
     "$SERVICE_SCRIPT" kill >/dev/null 2>&1 || true
-    sleep 0.5
+
+    # На случай задержки завершения — повторяем, пока демоны не исчезнут.
+    for ((i = 0; i < 25; i++)); do
+        daemons_running || return 0
+        "$SERVICE_SCRIPT" kill >/dev/null 2>&1 || true
+        sleep 0.2
+    done
+    ! daemons_running
+}
+
+stop_test_strategy() {
+    local pid="${TEST_PID:-}"
+    local had_test="$TEST_ACTIVE"
+    local i
+    TEST_PID=""
+    TEST_ACTIVE=false
+
+    if [[ -n "$pid" || "$had_test" == true ]]; then
+        if [[ -n "$pid" ]]; then
+            # Сначала завершаем дочерний `sleep infinity`: если убить только
+            # родительский `service.sh run`, sleep осиротеет и останется в ps.
+            pkill -TERM -P "$pid" 2>/dev/null || true
+            kill -TERM "$pid" 2>/dev/null || true
+
+            for ((i = 0; i < 20; i++)); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.1
+            done
+
+            # Если обёртка не завершилась за 2 секунды — добиваем.
+            pkill -KILL -P "$pid" 2>/dev/null || true
+            kill -KILL "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+        fi
+
+        kill_bypass
+    fi
 }
 
 start_test_strategy() {
@@ -295,10 +337,11 @@ start_test_strategy() {
     rm -f "$RUN_LOG"
     "$SERVICE_SCRIPT" run -s "$strategy" -i any >"$RUN_LOG" 2>&1 &
     TEST_PID=$!
+    TEST_ACTIVE=true
 
     # Ждём появления nfqws/nfqws2, но не дольше ~3 секунд.
     while (( i < 30 )); do
-        if pgrep -x nfqws >/dev/null 2>&1 || pgrep -x nfqws2 >/dev/null 2>&1; then
+        if daemons_running; then
             break
         fi
         if ! kill -0 "$TEST_PID" 2>/dev/null; then
@@ -311,7 +354,6 @@ start_test_strategy() {
 
     if ! kill -0 "$TEST_PID" 2>/dev/null; then
         echo -e "    ${RED}не удалось запустить (см. $RUN_LOG)${NC}"
-        TEST_PID=""
         return 1
     fi
     return 0
@@ -335,15 +377,31 @@ restore_service() {
     fi
 }
 
+# Остановить стратегию, запущенную в текущем терминале по номеру.
+stop_foreground() {
+    local pid="${FOREGROUND_PID:-}"
+    FOREGROUND_PID=""
+    [[ -n "$pid" ]] || return 0
+
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+}
+
+cleanup_on_exit() {
+    stop_foreground
+    stop_test_strategy
+    restore_service
+}
+
 on_interrupt() {
     echo
     echo -e "${YELLOW}Прервано, очищаю правила...${NC}"
-    stop_test_strategy
-    restore_service
     exit 130
 }
 
 trap on_interrupt INT TERM
+trap cleanup_on_exit EXIT
 
 # -----------------------------------------------------------------------------
 # Проверки доменов
@@ -460,6 +518,8 @@ echo "Проверка: TLS 1.3 + TLS 1.2$([[ "$CHECK_QUIC" == "yes" ]] && echo 
 echo "Стратегий к тесту: ${#SELECTED[@]}"
 echo
 
+# До первой проверки без обхода обязательно убираем все следы zapret:
+# останавливаем сервис, завершаем nfqws/nfqws2 и чистим nftables + iptables.
 if "$SERVICE_SCRIPT" service status 2>/dev/null | grep -qE 'активен|active|up \(pid\)'; then
     SERVICE_WAS_ACTIVE=true
     echo "Останавливаю установленный сервис на время теста..."
@@ -468,8 +528,15 @@ if "$SERVICE_SCRIPT" service status 2>/dev/null | grep -qE 'активен|activ
         exit 1
     fi
 fi
-"$SERVICE_SCRIPT" kill >/dev/null 2>&1 || true
-sleep 1
+
+echo "Останавливаю nfqws/nfqws2 и очищаю правила nftables/iptables..."
+if ! kill_bypass; then
+    log_error "Не удалось остановить nfqws/nfqws2. Проверьте права root и повторите запуск."
+    exit 1
+fi
+echo -e "${GREEN}✓${NC} nfqws/nfqws2 остановлены, правила nftables/iptables очищены."
+echo "Проверяю доступность без zapret..."
+echo
 
 direct_ok=0
 direct_total=0
@@ -609,7 +676,10 @@ if [[ ${#WORKING[@]} -gt 0 ]]; then
             echo
             echo "Запускаю в текущем терминале: $chosen"
             echo "Для остановки нажмите Ctrl+C."
-            "$SERVICE_SCRIPT" run -s "$chosen" -i any
+            "$SERVICE_SCRIPT" run -s "$chosen" -i any &
+            FOREGROUND_PID=$!
+            wait "$FOREGROUND_PID" 2>/dev/null || true
+            FOREGROUND_PID=""
             restore_service
         else
             log_error "Нет стратегии с номером $number"
