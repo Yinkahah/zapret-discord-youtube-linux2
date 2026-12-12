@@ -45,7 +45,7 @@ FAILED_COUNT=0
 load_strategy_files() {
     # Загружаем список стратегий через service.sh
     local strategies
-    mapfile -t strategies < <("$SERVICE_SCRIPT" strategy list | grep -E '\.bat$')
+    mapfile -t strategies < <("$SERVICE_SCRIPT" strategy list | grep -E '\.(bat|nfqws2)$')
     STRATEGY_FILES=("${strategies[@]}")
 }
 
@@ -206,14 +206,10 @@ show_results() {
 save_strategy() {
     local name=$1
     [[ -z "$name" ]] && return 1
-    
-    cat > "$CONF_FILE" << EOF
-interface=any
-gamefilter=false
-strategy=$name
-EOF
+
+    "$SERVICE_SCRIPT" config set "$name"
     echo -e "${GREEN}✓${NC} Сохранено: strategy=$name"
-    echo "  Запуск: ./main_script.sh -nointeractive"
+    echo "  Перезапуск: ./service.sh service restart"
 }
 
 # ═══════════════════════════════════════════════════════════

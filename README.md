@@ -2,71 +2,115 @@
 
 # 🎧 Zapret Discord YouTube Linux 📺
 
-### Plug-And-Play адаптер для обхода замедления YouTube на Linux
+### Форк с поддержкой zapret2 (nfqws2) и быстрым автоподбором стратегий
 
-На базе стратегий [Flowseal](https://github.com/Flowseal/zapret-discord-youtube) и [zapret](https://github.com/bol-van/zapret) от bol-van
+[![zapret](https://img.shields.io/badge/zapret-v72.9-blue?style=flat-square)](https://github.com/bol-van/zapret)
+[![zapret2](https://img.shields.io/badge/zapret2-v1.0.8-green?style=flat-square)](https://github.com/bol-van/zapret2)
+[![upstream](https://img.shields.io/badge/upstream-Sergeydigl3%2Fzapret--discord--youtube--linux-lightgrey?style=flat-square)](https://github.com/Sergeydigl3/zapret-discord-youtube-linux)
 
-**Проверено на:**
-Ubuntu 24.04 • Debian 12 • Arch Linux • Gentoo Linux
+</div>
 
-[![Telegram Channel](https://img.shields.io/badge/Telegram-Канал-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+oOPnF-TKMAIxMjg6)
-[![Telegram Chat](https://img.shields.io/badge/Telegram-Чат-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+mPohxYQQdZoyMjRi)
+> **Это форк проекта [Sergeydigl3/zapret-discord-youtube-linux](https://github.com/Sergeydigl3/zapret-discord-youtube-linux).**
+> Основное отличие — полноценная поддержка **zapret2 / nfqws2**, портированные
+> стратегии, подбор по результатам `blockcheck2` и переработанный `auto_tune.sh`.
+>
+> Оригинальный проект основан на стратегиях [Flowseal](https://github.com/Flowseal/zapret-discord-youtube)
+> и движке [zapret](https://github.com/bol-van/zapret) / [zapret2](https://github.com/bol-van/zapret2) от bol-van.
 
-[![Boosty](https://img.shields.io/badge/Boosty-Сказать_спасибо-FF6154?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDI0QzE4LjYyNzQgMjQgMjQgMTguNjI3NCAyNCAxMkMyNCA1LjM3MjU4IDE4LjYyNzQgMCAxMiAwQzUuMzcyNTggMCAwIDUuMzcyNTggMCAxMkMwIDE4LjYyNzQgNS4zNzI1OCAyNCAxMiAyNFoiIGZpbGw9IndoaXRlIi8+Cjwvc3ZnPgo=&logoColor=white)](https://boosty.to/sergeydigl3/about)
+Поддерживаются оба поколения движка:
 
-[![GitHub stars](https://img.shields.io/github/stars/Sergeydigl3/zapret-discord-youtube-linux?style=social)](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/Sergeydigl3/zapret-discord-youtube-linux?style=social)](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/network/members)
+- **nfqws** — zapret 1, стратегии `.bat`;
+- **nfqws2** — zapret 2, стратегии `.nfqws2`.
+
+Движок определяется автоматически по расширению файла стратегии.
+
+<div align="center">
+
+[Быстрый старт](#быстрый-старт) • [Что нового](#что-нового-в-этом-форке) • [Стратегии](#стратегии-zapret2-nfqws2) • [Автоподбор](#автоматический-подбор-стратегий) • [Поддержка](#поддержка-и-помощь)
 
 </div>
 
 ---
 
-<div align="center">
+## Что нового в этом форке
 
-[Быстрый старт](#быстрый-старт) • [Использование](#использование) • [Автозагрузка](#автозагрузка) • [Поддержка](#поддержка-и-помощь)
+- **Поддержка zapret2 (`nfqws2`)** — парсинг `.nfqws2`, запуск с `--lua-init`,
+  корректный сброс прав до владельца проекта, чтобы читались `lists/` и `bin/`.
+- **Скачивание zapret2** — `./service.sh download-deps -z2 v1.0.8`
+  (или обе версии сразу через `--default`).
+- **Новые стратегии zapret2** в `custom-strategies/`:
+  `general2` … `general6` с разными TCP TLS desync-профилями.
+- **Стратегия по умолчанию `general3`** — `fake TLS + multidisorder:pos=host+1`.
+  Этот вариант был общим победителем `blockcheck2` для YouTube, googlevideo
+  и Discord на TLS 1.2/1.3.
+- **Новый `auto_tune.sh` v0.3** — быстро перебирает стратегии, проверяет
+  TLS 1.2, TLS 1.3 и (опционально) QUIC, не меняет `conf.env` и восстанавливает
+  сервис после теста.
+- **Исправления инфраструктуры** — `config set` теперь загружает init-backend,
+  а остановка процессов использует точное совпадение `pkill -x nfqws/nfqws2`
+  и не убивает чужие shell-команды.
 
-
-</div>
+---
 
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/Sergeydigl3/zapret-discord-youtube-linux.git
+git clone https://github.com/<ваш-логин>/zapret-discord-youtube-linux.git
 cd zapret-discord-youtube-linux
 
 ./service.sh download-deps --default
 ./service.sh
 ```
 
-Скрипт интерактивно предложит выбрать действие: запуск, управление сервисом или настройку конфигурации.
+> Замените `<ваш-логин>` на свой GitHub-логин. Если вы клонировали форк
+> через GitHub, готовую команду можно скопировать кнопкой **Code**.
 
-> 💡 **Работа без пароля:** `./service.sh setup-permissions` — настроит NOPASSWD для nft/nfqws
+`download-deps` скачает `nfqws`, `nfqws2`, Lua-библиотеки и набор стратегий.
+Бинарники и списки специально не хранятся в git — их не нужно коммитить.
 
-> 💡 Что-то не работает? Сначала прочитайте раздел [Поддержка и помощь](#поддержка-и-помощь)
+Дальше интерактивное меню предложит запуск, установку сервиса или настройку.
 
----
+> 💡 **Работа без пароля:** `./service.sh setup-permissions` — настроит NOPASSWD
+> для `nft`/`iptables`, `nfqws`/`nfqws2` и `pkill`.
 
-**Требования:**
-- Работает только с **nftables**
-- Поддерживаемые архитектуры: **x86_64, ARM, MIPS, и др** (автоматическое определение)
+> 💡 Если что-то не работает, сначала прочитайте раздел
+> [Поддержка и помощь](#поддержка-и-помощь).
+
+### Требования
+
+- Linux с **nftables** (рекомендуется) или **iptables**;
+- `bash`, `curl`, `git`;
+- права root или `sudo` для файрвола и запуска `nfqws`/`nfqws2`;
+- поддерживаемые архитектуры: **x86_64, ARM, MIPS и другие**
+  (бинарник определяется автоматически).
+
+Поддерживаемые системы инициализации: **systemd, OpenRC, runit, s6, dinit**.
 
 ---
 
 ## О версиях
 
 Адаптер по умолчанию использует:
-- **nfqws**: v72.9 (рекомендованная версия, прописана в `src/lib/constants.sh` как `ZAPRET_RECOMMENDED_VERSION`)
-- **Стратегии**: [коммит ef19845a801e4e743f7bdfdbd58f9745c6adbd60](https://github.com/Flowseal/zapret-discord-youtube/commit/ef19845a801e4e743f7bdfdbd58f9745c6adbd60) (прописан в `src/lib/constants.sh` как `MAIN_REPO_REV`)
 
-Вы можете изменить версии:
-- Интерактивно: `./service.sh download-deps` (выбор из доступных версий)
-- Напрямую: `./service.sh download-deps -z v72.9 -s main`
-- В коде: отредактируйте константы в `src/lib/constants.sh`
+- **nfqws** (zapret 1): `v72.9` — `ZAPRET_RECOMMENDED_VERSION` в `src/lib/constants.sh`;
+- **nfqws2** (zapret 2): `v1.0.8` — `ZAPRET2_RECOMMENDED_VERSION` в `src/lib/constants.sh`;
+- **Стратегии**: [коммит ef19845a801e4e743f7bdfdbd58f9745c6adbd60](https://github.com/Flowseal/zapret-discord-youtube/commit/ef19845a801e4e743f7bdfdbd58f9745c6adbd60)
+  — `MAIN_REPO_REV` в `src/lib/constants.sh`.
 
-Если текущая версия не работает, попробуйте [стабильные релизы](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/releases).
+Изменить версии можно так:
 
-**Сторонние проекты:**
-- [Версия от Snowy-Fluffy](https://github.com/Snowy-Fluffy/zapret.installer)
+```bash
+# Интерактивный выбор версий
+./service.sh download-deps
+
+# Обе версии одной командой
+./service.sh download-deps -z v72.9 -z2 v1.0.8 -s main
+
+# Только zapret2
+./service.sh download-deps -z2 v1.0.8
+
+# Вручную — отредактировать константы в src/lib/constants.sh
+```
 
 ---
 
@@ -79,72 +123,156 @@ cd zapret-discord-youtube-linux
 ```
 
 Меню предлагает:
-1. **Запустить** — интерактивный выбор интерфейса, gamefilter и стратегии, запуск в текущем терминале
-2. **Управление сервисом** — установка/удаление/перезапуск системного сервиса
-3. **Изменить конфигурацию** — редактирование `conf.env`
 
-## Конфигурация (conf.env)
+1. **Запустить** — выбор интерфейса, GameFilter и стратегии, запуск в терминале;
+2. **Управление сервисом** — установка, удаление, перезапуск системного сервиса;
+3. **Изменить конфигурацию** — редактирование `conf.env`.
 
-Создайте файл `conf.env`:
+## Конфигурация (`conf.env`)
+
+Создайте файл `conf.env` в корне проекта:
 
 ```bash
-strategy=general.bat
-interface=enp0s3
-gamefiltertcp=true
-gamefiterudp=true
+# .bat    — стратегия zapret1 (nfqws)
+# .nfqws2 — стратегия zapret2 (nfqws2)
+strategy="general3_(FAKE_TLS_MULTIDISORDER).nfqws2"
+interface=any
+gamefiltertcp=false
+gamefilterudp=false
+firewall_backend=auto
 ```
 
-## Управление через CLI
+Движок определяется автоматически:
 
-### Основные команды
+- `*.bat` → `nfqws` (zapret 1);
+- `*.nfqws2` → `nfqws2` (zapret 2).
+
+GameFilter поддерживается только стратегиями zapret1. Для `.nfqws2`
+параметры `gamefiltertcp`/`gamefilterudp` игнорируются.
+
+## Управление зависимостями
 
 ```bash
-./service.sh --help  # показать справку по командам
-```
-
-### Управление зависимостями
-
-```bash
-# Скачать nfqws и стратегии (интерактивный выбор версий)
+# Интерактивный выбор версий nfqws, nfqws2 и стратегий
 ./service.sh download-deps
 
-# Скачать рекомендованные версии (неинтерактивно)
+# Рекомендованные версии без вопросов
 ./service.sh download-deps --default
 
-# Скачать конкретные версии
-./service.sh download-deps -z v72.9 -s main
+# Конкретные версии
+./service.sh download-deps -z v72.9 -z2 v1.0.8 -s main
 
-# Показать доступные стратегии
+# Только zapret2
+./service.sh download-deps -z2 v1.0.8
+
+# Список доступных стратегий
 ./service.sh strategy list
 ```
 
-### Запуск zapret
+---
+
+## Стратегии zapret2 (`.nfqws2`)
+
+Стратегии лежат в `custom-strategies/` или `zapret-latest/` и имеют расширение
+`.nfqws2`. Это обычные bash-файлы с массивами аргументов `nfqws2`:
 
 ```bash
-# Интерактивный режим (запрос параметров)
+ZAPRET2_TCP_PORTS="80,443"
+ZAPRET2_UDP_PORTS="443"
+
+ZAPRET2_BLOBS=(
+    "quic_google:@bin/quic_initial_www_google_com.bin"
+)
+
+ZAPRET2_ARGS=(
+    "--filter-udp=443 --filter-l7=quic --payload=quic_initial --lua-desync=fake:blob=quic_google:repeats=11"
+    --new
+    "--filter-tcp=443 --filter-l7=tls --payload=tls_client_hello --lua-desync=fake:blob=fake_default_tls"
+)
+```
+
+Особенности формата:
+
+- `ZAPRET2_TCP_PORTS` / `ZAPRET2_UDP_PORTS` используются для правил файрвола;
+- `ZAPRET2_BLOBS` загружает бинарные данные: `имя:@путь_к_файлу`
+  (путь относительно `zapret-latest/`);
+- `ZAPRET2_ARGS` — аргументы `nfqws2`; каждый элемент может содержать
+  несколько аргументов через пробел;
+- `--new` разделяет независимые desync-профили;
+- встроенные блобы (`fake_default_tls`, `fake_default_http`,
+  `fake_default_quic`) можно использовать без `--blob`.
+
+### Готовые стратегии
+
+| Файл | TCP TLS desync | Когда использовать |
+|---|---|---|
+| `general2_(FAKE_TLS_AUTO_ALT3).nfqws2` | `fake + multisplit + seqovl` | порт старой проверенной zapret1-стратегии |
+| `general3_(FAKE_TLS_MULTIDISORDER).nfqws2` | `fake + multidisorder:pos=host+1` | **по умолчанию**, победитель `blockcheck2` |
+| `general4_(FAKE_TLS_MULTISPLIT).nfqws2` | `fake + multisplit:pos=1` | если `multidisorder` не проходит |
+| `general5_(WSSIZE_FAKE_TLS_MULTIDISORDER).nfqws2` | `wssize + fake + multidisorder` | если DPI анализирует первые пакеты |
+| `general6_(FAKE_TLS_ONLY).nfqws2` | только `fake TLS` | если фрагментация ломает соединение |
+| `general_(FAKE_TLS_AUTO_ALT3).bat` | zapret1-стратегия | старый проверенный fallback |
+
+Все `.nfqws2`-стратегии сохраняют одинаковые профили QUIC, Discord/STUN UDP
+и HTTP. Отличается только обработка TCP TLS.
+
+`general3` подобрана по результатам `blockcheck2` из zapret2 v1.0.8: для
+`youtube.com`, `www.googlevideo.com` и `discord.com` на TLS 1.2/1.3 общим
+рабочим вариантом оказался `fake TLS + multidisorder:pos=host+1`.
+
+> При запуске `blockcheck2` от непривилегированного пользователя задавайте
+> `WS_UID`/`WS_GID` (например, `WS_UID=1000 WS_GID=1000`), иначе `nfqws2`
+> может не прочитать блобы и списки проекта.
+
+### Переключение стратегий
+
+```bash
+# Текущая стратегия по умолчанию
+./service.sh config set "general3_(FAKE_TLS_MULTIDISORDER).nfqws2"
+
+# Альтернативы для другого провайдера
+./service.sh config set "general4_(FAKE_TLS_MULTISPLIT).nfqws2"
+./service.sh config set "general5_(WSSIZE_FAKE_TLS_MULTIDISORDER).nfqws2"
+./service.sh config set "general6_(FAKE_TLS_ONLY).nfqws2"
+
+# Исходная портированная стратегия
+./service.sh config set "general2_(FAKE_TLS_AUTO_ALT3).nfqws2"
+
+# Откат на zapret1
+./service.sh config set "general_(FAKE_TLS_AUTO_ALT3).bat"
+```
+
+---
+
+## Запуск zapret
+
+```bash
+# Интерактивный режим
 ./service.sh run
 
 # Загрузка из конфигурационного файла
 ./service.sh run --config conf.env
 
 # Прямые параметры
-./service.sh run -s general.bat -i enp0s3
-./service.sh run -s general.bat -i enp0s3 -gt -gu  # с gamefiltertcp и gamefilterudp
+./service.sh run -s "general3_(FAKE_TLS_MULTIDISORDER).nfqws2" -i any
+./service.sh run -s "general_(FAKE_TLS_AUTO_ALT3).bat" -i enp0s3 -gt -gu
 ```
 
-### Управление системным сервисом
+`run` запускает движок в текущем терминале и блокирует его до `Ctrl+C`.
+
+## Управление системным сервисом
 
 ```bash
-# Интерактивное меню управления сервисом
+# Интерактивное меню
 ./service.sh service
 
-# Установить и запустить сервис
+# Установить и запустить
 ./service.sh service install
 
-# Показать статус
+# Статус
 ./service.sh service status
 
-# Запустить/остановить/перезапустить
+# Запуск / остановка / перезапуск
 ./service.sh service start
 ./service.sh service stop
 ./service.sh service restart
@@ -153,7 +281,7 @@ gamefiterudp=true
 ./service.sh service remove
 ```
 
-### Управление конфигурацией
+## Управление конфигурацией
 
 ```bash
 # Показать текущую конфигурацию
@@ -162,28 +290,30 @@ gamefiterudp=true
 # Интерактивное редактирование
 ./service.sh config edit
 
-# Установить конфигурацию напрямую
-./service.sh config set general.bat
-./service.sh config set general.bat enp0s3 -gt -gu  # с gamefiltertcp и gamefilterudp
-./service.sh config set discord -n             # без перезапуска сервиса
+# Установить стратегию и перезапустить сервис
+./service.sh config set "general3_(FAKE_TLS_MULTIDISORDER).nfqws2"
+
+# Без перезапуска сервиса
+./service.sh config set "general3_(FAKE_TLS_MULTIDISORDER).nfqws2" -n
 ```
 
-### Создание ярлыка в меню приложений
+## Ярлык в меню приложений
 
 ```bash
-# Создать ярлык в меню приложений (для GUI запуска)
+# Создать ярлык для GUI-запуска
 ./service.sh desktop install
 
-# Удалить ярлык из меню приложений
+# Удалить ярлык
 ./service.sh desktop remove
 ```
 
-После установки ярлыка вы сможете запустить zapret из меню приложений вашей системы (категория "Сеть" или "Система").
+После установки zapret можно запускать из меню приложений
+(категория «Сеть» или «Система»).
 
-### Утилиты
+## Утилиты
 
 ```bash
-# Остановить nfqws и очистить nftables
+# Остановить nfqws/nfqws2 и очистить правила файрвола
 ./service.sh kill
 ```
 
@@ -191,30 +321,63 @@ gamefiterudp=true
 
 ## Автоматический подбор стратегий
 
-```bash
-./auto_tune_youtube.sh
-```
+### `auto_tune.sh` — быстрый перебор для любых доменов
 
-Скрипт автоматически:
-1. Перебирает стратегии из `/custom-strategies` и `/zapret-latest` (начинающиеся на `general`)
-2. Тестирует доступ к YouTube
-3. Сохраняет результаты в `auto_tune_youtube_results.txt`
-4. Предлагает запустить или сохранить рабочую стратегию в `conf.env`
-
-> Функционал экспериментальный, достоверность не гарантирована
-
------
 ```bash
 ./auto_tune.sh
 ```
 
-Скрипт для проверки любого домена:
-1. Перебирает стратегии из `/custom-strategies` и `/zapret-latest` (начинающиеся на `general`)
-2. Тестирует доступ ко всем указанным через пробел доменам
-3. Сохраняет стратегии сработавшие только на все указанные домены в auto_tune_results.sh
+Скрипт:
 
-> Функционал также экспериментальный
+1. Останавливает установленный сервис и очищает правила на время теста;
+2. По очереди запускает стратегии `.bat` и `.nfqws2` через `service.sh run`;
+3. Проверяет TLS 1.3, TLS 1.2 и, если включено, QUIC для каждого домена;
+4. Записывает результаты в `auto_tune_results.txt`;
+5. Восстанавливает сервис с прежней стратегией — `conf.env` не меняется;
+6. В интерактивном режиме предлагает применить рабочую стратегию (`sN`).
 
+Полезные варианты:
+
+```bash
+# Только универсальные: general3..general6, general2 и zapret1 fallback
+./auto_tune.sh -q
+
+# Без вопросов, домены по умолчанию
+# (youtube.com, www.googlevideo.com, discord.com)
+./auto_tune.sh -q -y
+
+# Все найденные стратегии и свои домены
+./auto_tune.sh -a -d "youtube.com discord.com rutracker.org"
+
+# С проверкой QUIC/HTTP3
+./auto_tune.sh -q --quic
+
+# Только TLS 1.2/1.3, без QUIC
+./auto_tune.sh -q -n
+```
+
+Если NOPASSWD не настроен, скрипт один раз запросит пароль `sudo`
+(или отпечаток пальца, если так настроен sudo). Полностью без пароля:
+
+```bash
+sudo ./service.sh setup-permissions
+```
+
+> Во время теста обход отключён примерно на минуту. По завершении сервис
+> восстанавливается автоматически, даже при `Ctrl+C`.
+
+### `auto_tune_youtube.sh` — подбор под YouTube
+
+```bash
+./auto_tune_youtube.sh
+```
+
+Скрипт перебирает стратегии, тестирует доступ к YouTube и предлагает
+сохранить рабочую стратегию в `conf.env`. Результаты пишет в
+`auto_tune_youtube_results.txt`.
+
+> Оба скрипта экспериментальные: итоговая скорость и стабильность зависят
+> от провайдера, DPI и выбранной стратегии.
 
 ---
 
@@ -226,94 +389,60 @@ gamefiterudp=true
 
 # Или через интерактивное меню
 ./service.sh
-# -> выбрать "2. Управление сервисом" -> "1. Установить и запустить сервис"
+# -> «Управление сервисом» -> «Установить и запустить сервис»
 ```
 
 Скрипт:
-- Проверяет `conf.env` (если пустой — запросит параметры интерактивно)
-- Создаёт сервис для автозапуска (поддерживает systemd, OpenRC, runit, s6, dinit)
-- Использует значения из `conf.env`
+
+- проверяет `conf.env` (если файла нет — предложит создать);
+- создаёт сервис для systemd / OpenRC / runit / s6 / dinit;
+- использует параметры из `conf.env`.
 
 <details>
-<summary>Для systemd систем</summary>
-
-Просмотреть статус сервиса можно командой:
+<summary>systemd</summary>
 
 ```bash
 systemctl status zapret_discord_youtube.service
-```
-
-Посмотреть логи сервиса:
-
-```bash
 journalctl -u zapret_discord_youtube.service
 ```
 
 </details>
 
 <details>
-<summary>Для OpenRC систем</summary>
-
-Просмотреть статус сервиса можно командой:
+<summary>OpenRC</summary>
 
 ```bash
 rc-service zapret_discord_youtube status
-```
-
-Посмотреть логи сервиса:
-
-```bash
 rc-service zapret_discord_youtube logs
 ```
 
 </details>
 
 <details>
-<summary>Для runit систем</summary>
-
-Просмотреть статус сервиса можно командой:
+<summary>runit</summary>
 
 ```bash
 sv status zapret_discord_youtube
-```
-
-Посмотреть логи сервиса:
-
-```bash
 tail -f /var/log/zapret_discord_youtube/current
 ```
 
 </details>
 
 <details>
-<summary>Для s6 систем</summary>
-
-Просмотреть статус сервиса можно командой:
+<summary>s6</summary>
 
 ```bash
 s6-svstat /var/service/zapret_discord_youtube
-```
-
-Посмотреть логи сервиса:
-
-```bash
 tail -f /var/log/zapret_discord_youtube/current
 ```
 
 </details>
 
 <details>
-<summary>Для dinit систем</summary>
-
-Просмотреть статус сервиса можно командой:
+<summary>dinit</summary>
 
 ```bash
 dinitctl status zapret_discord_youtube
-```
-
-Посмотреть логи сервиса:
-
-```bash
 dinitctl log zapret_discord_youtube
 ```
 
@@ -321,53 +450,72 @@ dinitctl log zapret_discord_youtube
 
 ---
 
+## Структура репозитория
+
+```text
+.
+├── auto_tune.sh                 # быстрый перебор стратегий (v0.3)
+├── auto_tune_youtube.sh         # подбор под YouTube
+├── custom-strategies/           # .bat (zapret1) и .nfqws2 (zapret2)
+├── src/
+│   ├── cli/                     # команды service.sh
+│   ├── firewall-backends/       # nftables / iptables
+│   ├── init-backends/           # systemd / OpenRC / runit / s6 / dinit
+│   └── lib/
+│       ├── common.sh            # выбор движка и запуск
+│       ├── zapret2.sh           # поддержка nfqws2
+│       └── ...
+├── service.sh                   # главная точка входа
+└── README.md
+```
+
+Скачанные `zapret-latest/`, `zapret2-latest/`, `nfqws`, `user-lists/`,
+`conf.env` и результаты тестов исключены через `.gitignore`.
+
+---
+
 ## Поддержка и помощь
 
 > [!IMPORTANT]
-> Это АДАПТЕР! Не гарантирует, что стратегии разблокируют всё.
+> Это адаптер, а не источник стратегий. Он не гарантирует, что конкретная
+> стратегия пробьёт DPI у вашего провайдера.
 
 ### Если ничего не работает
 
-**Прежде чем создавать Issue или Discussion:**
+1. Посмотрите [Issues Flowseal](https://github.com/Flowseal/zapret-discord-youtube/issues)
+   — возможно, проблема уже обсуждается там.
+2. Попробуйте другие стратегии или запустите
+   [автоматический подбор](#автоматический-подбор-стратегий).
+3. Проверьте [Discussions Flowseal](https://github.com/Flowseal/zapret-discord-youtube/discussions).
 
-1. Посмотрите [Issues в репозитории со стратегиями](https://github.com/Flowseal/zapret-discord-youtube/issues) — возможно, проблема уже обсуждается там
-2. Попробуйте другие стратегии или воспользуйтесь [автоматическим подбором](#автоматический-подбор-стратегий)
-3. Проверьте [Discussions](https://github.com/Flowseal/zapret-discord-youtube/discussions) — там обсуждают рабочие решения
+### Вопросы по этому форку
 
-### Когда создавать Issue/Discussion у меня
+- Ошибки в скриптах адаптера, zapret2-интеграции и `auto_tune.sh` —
+  в [Issues этого репозитория](../../issues).
+- Поиск стратегий и обмен опытом — в [Discussions](../../discussions).
+- Новые стратегии и их работа на конкретном провайдере — сначала в
+  [Issues Flowseal](https://github.com/Flowseal/zapret-discord-youtube/issues).
 
-**Когда писать в [Issues](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/issues):**
-- Ошибки в работе **скрипта адаптера**
-- Вопросы по работе **скрипта адаптера**
-- Предложение добавить стратегию в custom-strategies
-
-**Когда писать в [Discussions](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/discussions):**
-- Не работает YouTube или другой сайт (после проверки репозитория Flowseal)
-- Поиск рабочих стратегий
-- Обмен опытом
-
-**Pull Request приветствуются** (например, поддержка iptables)
+Pull Request'ы приветствуются: исправления скриптов, новые `.nfqws2`-стратегии,
+поддержка других init-систем и firewall-бэкендов.
 
 ---
 
-## Контрибьюторы
+## Благодарности
 
-<div align="center">
+- [bol-van](https://github.com/bol-van) — [zapret](https://github.com/bol-van/zapret)
+  и [zapret2](https://github.com/bol-van/zapret2);
+- [Flowseal](https://github.com/Flowseal/zapret-discord-youtube) — стратегии
+  и оригинальный набор конфигов;
+- [Sergeydigl3](https://github.com/Sergeydigl3/zapret-discord-youtube-linux) —
+  Linux-адаптер, ставший основой этого форка;
+- всем контрибьюторам upstream-проектов.
 
-**Спасибо всем, кто улучшает проект!** 🎉
+## Лицензия
 
-<a href="https://github.com/Sergeydigl3/zapret-discord-youtube-linux/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Sergeydigl3/zapret-discord-youtube-linux" alt="Contributors" />
-</a>
-
-Хотите видеть здесь свое имя? Сделайте [Pull Request](https://github.com/Sergeydigl3/zapret-discord-youtube-linux/pulls)!
-
-</div>
-
----
-
-<div align="center">
-
-[![Star History Chart](https://api.star-history.com/svg?repos=Sergeydigl3/zapret-discord-youtube-linux&type=Date)](https://star-history.com/#Sergeydigl3/zapret-discord-youtube-linux&Date)
-
-</div>
+Отдельного файла `LICENSE` в репозитории нет. Это форк: код и стратегии
+принадлежат их авторам и распространяются на условиях соответствующих
+upstream-проектов. Перед публикацией и распространением ознакомьтесь с
+лицензиями [zapret](https://github.com/bol-van/zapret),
+[zapret2](https://github.com/bol-van/zapret2) и
+[Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube).

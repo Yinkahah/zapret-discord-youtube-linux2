@@ -76,7 +76,7 @@ create_conf_file() {
 interface=$chosen_interface
 gamefiltertcp=$gamefilter_choice_tcp
 gamefilterudp=$gamefilter_choice_udp
-strategy=$strategy_choice
+strategy="$strategy_choice"
 firewall_backend=$fw_backend
 EOF
 
@@ -142,7 +142,7 @@ update_config() {
 interface=${interface}
 gamefiltertcp=${gamefiltertcp}
 gamefilterudp=${gamefilterudp}
-strategy=${normalized_strategy}
+strategy="${normalized_strategy}"
 firewall_backend=${firewall_backend}
 ENV
 
@@ -178,6 +178,7 @@ show_config_usage() {
 
 # Обработчик команды config
 handle_config_command() {
+    _load_init_backend
     case "${1:-}" in
         show)
             show_config

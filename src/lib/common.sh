@@ -109,16 +109,19 @@ load_config() {
 # -----------------------------------------------------------------------------
 
 check_nfqws_status() {
-    if pgrep -f "nfqws" >/dev/null; then
-        echo "Демоны nfqws запущены."
+    if pgrep -x nfqws >/dev/null || pgrep -x nfqws2 >/dev/null; then
+        echo "Демоны nfqws/nfqws2 запущены."
     else
-        echo "Демоны nfqws не запущены."
+        echo "Демоны nfqws/nfqws2 не запущены."
     fi
 }
 
 # Остановка всех процессов nfqws
 stop_nfqws() {
-    elevate pkill -f nfqws 2>/dev/null || true
+    # -x: точное имя процесса, иначе pkill -f убивает и чужие команды,
+    # в аргументах которых встречается "nfqws" (например, имя стратегии).
+    elevate pkill -x nfqws 2>/dev/null || true
+    elevate pkill -x nfqws2 2>/dev/null || true
 }
 
 # -----------------------------------------------------------------------------
@@ -221,13 +224,16 @@ ensure_config_exists() {
 # Требует: REPO_DIR, CUSTOM_STRATEGIES_DIR
 get_strategies() {
     {
-        # Кастомные стратегии
+        # Кастомные стратегии (zapret1 и zapret2)
         if [ -d "$CUSTOM_STRATEGIES_DIR" ]; then
-            find "$CUSTOM_STRATEGIES_DIR" -maxdepth 1 -type f -name "*.bat" -printf "%f\n" 2>/dev/null
+            find "$CUSTOM_STRATEGIES_DIR" -maxdepth 1 -type f \
+                \( -name "*.bat" -o -name "*.nfqws2" \) -printf "%f\n" 2>/dev/null
         fi
         # Стратегии из репозитория
         if [ -d "$REPO_DIR" ]; then
-            find "$REPO_DIR" -maxdepth 1 -type f \( -name "general*.bat" -o -name "discord*.bat" \) -printf "%f\n" 2>/dev/null
+            find "$REPO_DIR" -maxdepth 1 -type f \
+                \( -name "general*.bat" -o -name "discord*.bat" -o -name "general*.nfqws2" -o -name "discord*.nfqws2" \) \
+                -printf "%f\n" 2>/dev/null
         fi
     } | sort -u
 }
@@ -239,28 +245,46 @@ show_strategies() {
     get_strategies
 }
 
+# Определение движка стратегии по расширению файла
+# .nfqws2 -> zapret2 (nfqws2), всё остальное -> zapret1 (nfqws)
+get_strategy_engine() {
+    case "$1" in
+        *.nfqws2) echo "zapret2" ;;
+        *)        echo "zapret1" ;;
+    esac
+}
+
 # Валидация и нормализация названия стратегии
 # Возвращает 0 и выводит нормализованное имя, или 1 при ошибке
 normalize_strategy() {
     local s="$1"
+    local candidate
 
-    # Поиск точного совпадения
-    local exact_match
-    exact_match=$(get_strategies | grep -E "^(${s}|${s}\\.bat|general_${s}|general_${s}\\.bat)$" | head -n1)
-
-    if [ -n "$exact_match" ]; then
-        echo "$exact_match"
-        return 0
-    fi
+    # Поиск точного совпадения (без regex: в именах есть скобки и другие символы)
+    while IFS= read -r candidate; do
+        if [[ "$candidate" == "$s" || \
+              "$candidate" == "${s}.bat" || \
+              "$candidate" == "${s}.nfqws2" || \
+              "$candidate" == "general_${s}" || \
+              "$candidate" == "general_${s}.bat" || \
+              "$candidate" == "general_${s}.nfqws2" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done < <(get_strategies)
 
     # Регистронезависимый поиск
-    local case_insensitive_match
-    case_insensitive_match=$(get_strategies | grep -i -E "^(${s}|${s}\\.bat|general_${s}|general_${s}\\.bat)$" | head -n1)
-
-    if [ -n "$case_insensitive_match" ]; then
-        echo "$case_insensitive_match"
-        return 0
-    fi
+    while IFS= read -r candidate; do
+        if [[ "${candidate,,}" == "${s,,}" || \
+              "${candidate,,}" == "${s,,}.bat" || \
+              "${candidate,,}" == "${s,,}.nfqws2" || \
+              "${candidate,,}" == "general_${s,,}" || \
+              "${candidate,,}" == "general_${s,,}.bat" || \
+              "${candidate,,}" == "general_${s,,}.nfqws2" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done < <(get_strategies)
 
     return 1
 }
@@ -272,7 +296,7 @@ select_strategy_interactive() {
     mapfile -t strategies_list < <(get_strategies)
 
     if [ ${#strategies_list[@]} -eq 0 ]; then
-        handle_error "Не найдены файлы стратегий .bat"
+        handle_error "Не найдены файлы стратегий .bat/.nfqws2"
     fi
 
     echo "Доступные стратегии:"
@@ -461,11 +485,22 @@ run_zapret() {
     local strategy_path
     strategy_path=$(get_strategy_path "$strategy")
     if [ -z "$strategy_path" ]; then
-        handle_error "Указанный .bat файл стратегии $strategy не найден"
+        handle_error "Указанный файл стратегии $strategy не найден"
     fi
 
-    # Парсим стратегию
-    parse_bat_file "$strategy_path"
+    # Определяем движок и парсим стратегию
+    local strat_engine
+    strat_engine=$(get_strategy_engine "$strategy")
+    log "Движок: $strat_engine"
+
+    if [[ "$strat_engine" == "zapret2" ]]; then
+        if [[ "$USE_GAME_FILTER" == "true" ]]; then
+            log "GameFilter не поддерживается стратегиями zapret2 — параметр пропущен"
+        fi
+        parse_nfqws2_strategy "$strategy_path"
+    else
+        parse_bat_file "$strategy_path"
+    fi
 
     # Настройка файрвола
     local backend
@@ -474,7 +509,11 @@ run_zapret() {
     firewall_setup "$tcp_ports" "$udp_ports" "$interface" ||
         handle_error "Ошибка при настройке $backend"
 
-    # Запуск nfqws
-    start_nfqws
+    # Запуск соответствующего движка
+    if [[ "$strat_engine" == "zapret2" ]]; then
+        start_nfqws2
+    else
+        start_nfqws
+    fi
     log "Настройка успешно завершена"
 }

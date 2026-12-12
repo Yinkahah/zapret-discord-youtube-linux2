@@ -64,7 +64,7 @@ create_test_config() {
 interface=any
 gamefiltertcp=false
 gamefilterudp=false
-strategy=$strategy
+strategy="$strategy"
 EOF
 }
 

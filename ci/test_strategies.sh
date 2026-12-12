@@ -80,7 +80,7 @@ cleanup() {
 
 # Получить список стратегий через CLI (вызывать после download-deps)
 get_strategies_cli() {
-    "$BASE_DIR/service.sh" strategy list | grep -E '\.bat$' || true
+    "$BASE_DIR/service.sh" strategy list | grep -E '\.(bat|nfqws2)$' || true
 }
 
 # -----------------------------------------------------------------------------
@@ -116,7 +116,7 @@ test_strategy() {
 interface=any
 gamefiltertcp=false
 gamefilterudp=false
-strategy=$strategy
+strategy="$strategy"
 EOF
 
     # 3. Запуск через service.sh run в фоне
@@ -208,9 +208,9 @@ main() {
     fi
 
     # Проверяем, загружены ли уже зависимости
-    if [[ ! -d "$BASE_DIR/zapret-latest" ]] || [[ ! -f "$BASE_DIR/nfqws" ]]; then
+    if [[ ! -d "$BASE_DIR/zapret-latest" ]] || [[ ! -f "$BASE_DIR/nfqws" ]] || [[ ! -x "$BASE_DIR/zapret2-latest/nfqws2" ]]; then
         # Скачиваем зависимости через CLI
-        print_status info "Загрузка зависимостей (nfqws + стратегии)..."
+        print_status info "Загрузка зависимостей (nfqws + nfqws2 + стратегии)..."
         "$BASE_DIR/service.sh" download-deps --default
     else
         print_status info "Зависимости уже загружены, пропускаем загрузку..."

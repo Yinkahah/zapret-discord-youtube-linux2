@@ -8,18 +8,19 @@
 show_download_deps_usage() {
     echo "Usage: $(basename "$0") download-deps [options]"
     echo
-    echo "Download/update zapret (nfqws) and strategies repositories."
+    echo "Download/update zapret (nfqws), zapret2 (nfqws2) and strategies repositories."
     echo
     echo "Options:"
     echo "    -d, --default               Use recommended versions (non-interactive)"
-    echo "    -z, --zapret-version VER    Zapret version (e.g., v72.9)"
+    echo "    -z, --zapret-version VER    Zapret 1 version (e.g., v72.9)"
+    echo "    -z2, --zapret2-version VER  Zapret 2 version (e.g., v1.0.8)"
     echo "    -s, --strat-version VER     Strategy version (commit hash or tag)"
     echo "    -h, --help                  Show this help"
     echo
     echo "Examples:"
-    echo "    $(basename "$0") download-deps                    # Interactive mode"
-    echo "    $(basename "$0") download-deps --default          # Use recommended versions"
-    echo "    $(basename "$0") download-deps -z v72.9 -s master   # Specific versions"
+    echo "    $(basename "$0") download-deps                      # Interactive mode"
+    echo "    $(basename "$0") download-deps --default            # Use recommended versions"
+    echo "    $(basename "$0") download-deps -z v72.9 -z2 v1.0.8 -s master"
 }
 
 # Подменю управления зависимостями
@@ -57,6 +58,7 @@ show_dependencies_menu() {
 # Обработчик команды download-deps
 handle_download_deps_command() {
     local zapret_version=""
+    local zapret2_version=""
     local strat_version=""
     local interactive=true
     local use_defaults=false
@@ -66,6 +68,11 @@ handle_download_deps_command() {
         case $1 in
             -z|--zapret-version)
                 zapret_version="$2"
+                interactive=false
+                shift 2
+                ;;
+            -z2|--zapret2-version)
+                zapret2_version="$2"
                 interactive=false
                 shift 2
                 ;;
@@ -96,15 +103,22 @@ handle_download_deps_command() {
         echo "Загрузка зависимостей (рекомендованные версии)"
         echo ""
         zapret_version="$ZAPRET_RECOMMENDED_VERSION"
+        zapret2_version="$ZAPRET2_RECOMMENDED_VERSION"
         strat_version="$MAIN_REPO_REV"
     # Интерактивный режим - спрашиваем версии
     elif [[ "$interactive" == true ]]; then
-        echo "Загрузка зависимостей (nfqws + стратегии)"
+        echo "Загрузка зависимостей (nfqws + nfqws2 + стратегии)"
         echo ""
 
         # Выбор версии zapret
         select_zapret_version_interactive
         zapret_version="$selected_zapret_version"
+
+        echo ""
+
+        # Выбор версии zapret2
+        select_zapret2_version_interactive
+        zapret2_version="$selected_zapret2_version"
 
         echo ""
 
@@ -122,7 +136,17 @@ handle_download_deps_command() {
         echo ""
         echo "Пропуск загрузки nfqws"
     fi
-    
+
+    # Если выбрана версия nfqws2
+    if [[ $zapret2_version != "" ]]; then
+        echo ""
+        echo "Загрузка nfqws2 (version: $zapret2_version)..."
+        download_zapret2 "$zapret2_version"
+    else
+        echo ""
+        echo "Пропуск загрузки nfqws2"
+    fi
+
     # Если выбрана версия стратегий
     if [[ $strat_version != "" ]]; then
         echo ""

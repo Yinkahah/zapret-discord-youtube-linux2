@@ -107,10 +107,13 @@ extract_nfqws_binary() {
 
     [[ -z "$bin_path" ]] && handle_error "Бинарник ${binary_name} не найден для платформы ${platform_dir}"
 
-    cp "$bin_path" "${out_dir}/${binary_name}"
-    chmod +x "${out_dir}/${binary_name}"
+    # Атомарная замена: не ломает уже запущенный процесс и работает при ETXTBSY.
+    local dst="${out_dir}/${binary_name}"
+    cp "$bin_path" "${dst}.new"
+    chmod +x "${dst}.new"
+    mv -f "${dst}.new" "$dst"
 
-    log "Бинарник сохранён: ${out_dir}/${binary_name}" >&2
+    log "Бинарник сохранён: ${dst}" >&2
     rm -rf "$tmpdir" "$archive"
 }
 
@@ -141,6 +144,101 @@ download_nfqws() {
     fi
 
     log "Бинарник nfqws успешно загружен" >&2
+}
+
+# -----------------------------------------------------------------------------
+# Скачивание nfqws2 (zapret2)
+# -----------------------------------------------------------------------------
+
+resolve_zapret2_version() {
+    local version="${1:-latest}"
+
+    if [[ "$version" != "latest" ]]; then
+        echo "$version"
+        return
+    fi
+
+    local tag
+    tag=$(curl -fsSL "https://api.github.com/repos/${ZAPRET2_REPO}/releases/latest" \
+        | grep -oP '"tag_name":\s*"\K(.*?)(?=")' || true)
+
+    [[ -z "$tag" ]] && handle_error "Не удалось определить последний релиз zapret2"
+    echo "$tag"
+}
+
+download_zapret2_release() {
+    local tag="$1"
+    local archive="zapret2-${tag}.tar.gz"
+    local url="https://github.com/${ZAPRET2_REPO}/releases/download/${tag}/${archive}"
+    local tmp="/tmp/${archive}"
+
+    elevate rm -rf "$tmp"
+
+    log "Скачивание zapret2: $url" >&2
+    curl -fL "$url" -o "$tmp" || handle_error "Ошибка при скачивании zapret2"
+    echo "$tmp"
+}
+
+extract_zapret2() {
+    local archive="$1"
+    local platform_dir="$2"
+    local out_dir="$3"
+    local tmpdir
+    tmpdir=$(mktemp -d)
+
+    log "Извлечение архива zapret2..." >&2
+    tar -xzf "$archive" -C "$tmpdir" || handle_error "Ошибка при извлечении архива zapret2"
+
+    local bin_path
+    bin_path=$(find "$tmpdir" -type f -path "*binaries/${platform_dir}/nfqws2" | head -n1 || true)
+    [[ -z "$bin_path" ]] && handle_error "Бинарник nfqws2 не найден для платформы ${platform_dir}"
+
+    mkdir -p "$out_dir/lua" "$out_dir/bin"
+    # Атомарная замена: не ломает уже запущенный процесс и работает при ETXTBSY.
+    cp "$bin_path" "${out_dir}/nfqws2.new"
+    chmod +x "${out_dir}/nfqws2.new"
+    mv -f "${out_dir}/nfqws2.new" "${out_dir}/nfqws2"
+
+    local lua_src
+    lua_src=$(find "$tmpdir" -type d -path "*/lua" | head -n1 || true)
+    [[ -z "$lua_src" ]] && handle_error "Lua-библиотеки zapret2 не найдены в архиве"
+    cp "$lua_src"/*.lua "${out_dir}/lua/"
+
+    # Стандартные фейки zapret2 — могут пригодиться для будущих стратегий
+    local fake_src
+    fake_src=$(find "$tmpdir" -type d -path "*/files/fake" | head -n1 || true)
+    if [[ -n "$fake_src" ]]; then
+        cp "$fake_src"/* "${out_dir}/bin/" 2>/dev/null || true
+    fi
+
+    log "nfqws2 сохранён: ${out_dir}/nfqws2" >&2
+    log "Lua-библиотеки: ${out_dir}/lua/" >&2
+    rm -rf "$tmpdir" "$archive"
+}
+
+download_zapret2() {
+    local version="${1:-latest}"
+    local out_dir="${ZAPRET2_DIR:-${BASE_DIR}/zapret2-latest}"
+
+    log "Скачивание nfqws2 (версия: $version)..." >&2
+
+    local platform tag archive
+    platform=$(detect_platform_dir)
+    log "Определена платформа: $platform" >&2
+
+    tag=$(resolve_zapret2_version "$version")
+    log "Используется версия релиза zapret2: $tag" >&2
+
+    mkdir -p "$out_dir"
+    archive=$(download_zapret2_release "$tag")
+    extract_zapret2 "$archive" "$platform" "$out_dir"
+
+    if [[ ! -x "$out_dir/nfqws2" ]]; then
+        show_error "Бинарник nfqws2 не был создан"
+        return 0
+    fi
+
+    log "nfqws2 успешно загружен" >&2
 }
 
 # -----------------------------------------------------------------------------
@@ -244,6 +342,46 @@ select_zapret_version_interactive() {
         *)
             show_error "Такого варианта нет"
             select_zapret_version_interactive
+            ;;
+    esac
+}
+
+# Интерактивный выбор версии zapret2 (nfqws2)
+# Записывает результат в переменную $selected_zapret2_version
+select_zapret2_version_interactive() {
+    clear
+    echo "Выберите версию zapret2 (nfqws2):"
+    echo ""
+    echo "1) $ZAPRET2_RECOMMENDED_VERSION (Рекомендованная)"
+    echo "2) latest (Последняя доступная версия)"
+    echo "3) Ввести версию вручную"
+    echo "4) Пропустить"
+    echo ""
+
+    read -p "Ваш выбор [1-4]: " choice
+
+    case $choice in
+        1)
+            selected_zapret2_version="$ZAPRET2_RECOMMENDED_VERSION"
+            ;;
+        2)
+            selected_zapret2_version="latest"
+            ;;
+        3)
+            read -p "Введите версию (тег): " selected_zapret2_version
+            if [[ -z "$selected_zapret2_version" ]]; then
+                show_error "Версия не может быть пустой!"
+                select_zapret2_version_interactive
+            fi
+            ;;
+        4)
+            echo -e "Пропуск загрузки nfqws2\n"
+            selected_zapret2_version=""
+            return 0
+            ;;
+        *)
+            show_error "Такого варианта нет"
+            select_zapret2_version_interactive
             ;;
     esac
 }

@@ -12,14 +12,14 @@ show_usage() {
     echo "    service        Manage the system service"
     echo "    config         Manage configuration"
     echo "    strategy       Manage strategies"
-    echo "    download-deps  Download/update dependencies (zapret + strategies)"
+    echo "    download-deps  Download/update dependencies (zapret/zapret2 + strategies)"
     echo "    desktop        Manage desktop shortcut"
     echo "    run            Run interactively (without installing service)"
-    echo "    setup-permissions  Setup NOPASSWD for nft/iptables/nfqws"
+    echo "    setup-permissions  Setup NOPASSWD for nft/iptables/nfqws/nfqws2"
     echo
     echo "Internal commands:"
     echo "    daemon         Run zapret daemon (called by service)"
-    echo "    kill           Stop nfqws and clear nftables"
+    echo "    kill           Stop nfqws/nfqws2 and clear firewall rules"
     echo
     echo "Run '$(basename "$0") <command> --help' for command-specific help."
     echo

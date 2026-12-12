@@ -19,6 +19,7 @@ get_cmd_path() {
 generate_sudoers_content() {
     local user="$1"
     local nfqws_path="${2:-$NFQWS_PATH}"
+    local nfqws2_path="${3:-$NFQWS2_PATH}"
     local nft_path=$(get_cmd_path nft)
     local pkill_path=$(get_cmd_path pkill)
 
@@ -33,7 +34,9 @@ $user ALL=(root) NOPASSWD: $nft_path *
 $user ALL=(root) NOPASSWD: $iptables_path *
 $user ALL=(root) NOPASSWD: $ip6tables_path *
 $user ALL=(root) NOPASSWD: $nfqws_path *
-$user ALL=(root) NOPASSWD: $pkill_path -f nfqws
+$user ALL=(root) NOPASSWD: $nfqws2_path *
+$user ALL=(root) NOPASSWD: $pkill_path -x nfqws
+$user ALL=(root) NOPASSWD: $pkill_path -x nfqws2
 EOF
 }
 
@@ -49,7 +52,7 @@ setup_sudoers() {
     fi
 
     local content
-    content=$(generate_sudoers_content "$user" "$NFQWS_PATH")
+    content=$(generate_sudoers_content "$user" "$NFQWS_PATH" "$NFQWS2_PATH")
 
     echo ""
     echo "Будет создан $SUDOERS_FILE:"
@@ -93,6 +96,7 @@ setup_sudoers() {
 generate_doas_rules() {
     local user="$1"
     local nfqws_path="${2:-$NFQWS_PATH}"
+    local nfqws2_path="${3:-$NFQWS2_PATH}"
     local nft_path=$(get_cmd_path nft)
 
     local iptables_path=$(get_cmd_path iptables)
@@ -104,7 +108,9 @@ permit nopass $user as root cmd $nft_path
 permit nopass $user as root cmd $iptables_path
 permit nopass $user as root cmd $ip6tables_path
 permit nopass $user as root cmd $nfqws_path
-permit nopass $user as root cmd pkill args -f nfqws
+permit nopass $user as root cmd $nfqws2_path
+permit nopass $user as root cmd pkill args -x nfqws
+permit nopass $user as root cmd pkill args -x nfqws2
 EOF
 }
 
@@ -114,7 +120,7 @@ setup_doas() {
     echo "Настройка doas для $user..."
 
     local rules
-    rules=$(generate_doas_rules "$user" "$NFQWS_PATH")
+    rules=$(generate_doas_rules "$user" "$NFQWS_PATH" "$NFQWS2_PATH")
 
     echo ""
     echo "Будут добавлены в $DOAS_CONF:"

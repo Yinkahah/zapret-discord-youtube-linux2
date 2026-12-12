@@ -189,9 +189,9 @@ run_daemon() {
     run_zapret_command --config "$CONF_FILE"
 }
 
-# Остановка zapret (nfqws + firewall rules)
+# Остановка zapret (nfqws/nfqws2 + firewall rules)
 stop_zapret() {
-    log "Остановка nfqws..."
+    log "Остановка nfqws/nfqws2..."
     stop_nfqws
     log "Очистка правил файрвола..."
     firewall_clear
