@@ -55,8 +55,8 @@
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/Yinkahah/zapret-discord-youtube-linux.git
-cd zapret-discord-youtube-linux
+git clone https://github.com/Yinkahah/zapret-discord-youtube-linux2.git
+cd zapret-discord-youtube-linux2
 
 ./service.sh download-deps --default
 ./service.sh
