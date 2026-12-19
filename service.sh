@@ -32,6 +32,7 @@ source "$HOME_DIR_PATH/src/cli/download.sh"
 source "$HOME_DIR_PATH/src/cli/desktop.sh"
 source "$HOME_DIR_PATH/src/cli/run.sh"
 source "$HOME_DIR_PATH/src/cli/permissions.sh"
+source "$HOME_DIR_PATH/src/cli/convert.sh"
 
 check_dependencies
 
@@ -48,6 +49,10 @@ case "${1:-}" in
     strategy)
         shift
         handle_strategy_command "$@"
+        ;;
+    convert)
+        shift
+        handle_convert_command "$@"
         ;;
     download-deps)
         shift

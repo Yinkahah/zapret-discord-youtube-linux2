@@ -12,6 +12,7 @@ show_usage() {
     echo "    service        Manage the system service"
     echo "    config         Manage configuration"
     echo "    strategy       Manage strategies"
+    echo "    convert        Convert .bat strategies (zapret1/zapret2) to .nfqws2"
     echo "    download-deps  Download/update dependencies (zapret/zapret2 + strategies)"
     echo "    desktop        Manage desktop shortcut"
     echo "    run            Run interactively (without installing service)"
@@ -27,6 +28,7 @@ show_usage() {
     echo "    $(basename "$0") service install"
     echo "    $(basename "$0") config set discord"
     echo "    $(basename "$0") strategy list"
+    echo "    $(basename "$0") convert --all"
     echo "    $(basename "$0") download-deps"
     echo "    $(basename "$0") desktop install"
     echo "    $(basename "$0") run -s discord"
@@ -50,6 +52,7 @@ show_menu() {
     echo "5) Управление ярлыком на рабочем столе"
     echo "6) Настроить работу без пароля"
     echo "7) Сменить режим ipset [Текущий - $(get_mode_ipset)]"
+    echo "8) Конвертировать .bat-стратегии в .nfqws2"
     echo "0) Выход"
     echo "=============================================================================="
     echo ""
@@ -63,6 +66,7 @@ show_menu() {
     5) show_desktop_menu ;;
     6) setup_permissions || show_error "Не удалось настроить разрешения" ;;
     7) change_mode_ipset "$(get_mode_ipset)" || show_error "Не удалось сменить режим ipset" ;;
+    8) run_convert_interactive || show_error "Не удалось конвертировать стратегии" ;;
     0) exit 0 ;;
     *) show_error "Неверный выбор" ;;
     esac

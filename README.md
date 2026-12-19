@@ -40,6 +40,11 @@
   (или обе версии сразу через `--default`).
 - **Новые стратегии zapret2** в `custom-strategies/`:
   `general2` … `general6` с разными TCP TLS desync-профилями.
+- **Конвертер стратегий `.bat` → `.nfqws2`** — `convert_zapret1_to_zapret2.py`
+  и команда `./service.sh convert`: поддерживает старые winws-стратегии и
+  нативные winws2-стратегии Flowseal, синхронизирует недостающие Lua-файлы и
+  блобы в `zapret-latest` без перезаписи существующих файлов и проверяет
+  результат через `nfqws2 --dry-run`.
 - **Стратегия по умолчанию `general3`** — `fake TLS + multidisorder:pos=host+1`.
   Этот вариант был общим победителем `blockcheck2` для YouTube, googlevideo
   и Discord на TLS 1.2/1.3.
@@ -73,7 +78,7 @@ cd zapret-discord-youtube-linux2
 ### Требования
 
 - Linux с **nftables** (рекомендуется) или **iptables**;
-- `bash`, `curl`, `git`;
+- `bash`, `curl`, `git`; `python3` — для конвертера стратегий (`./service.sh convert`);
 - права root или `sudo` для файрвола и запуска `nfqws`/`nfqws2`;
 - поддерживаемые архитектуры: **x86_64, ARM, MIPS и другие**
   (бинарник определяется автоматически).
@@ -120,7 +125,12 @@ cd zapret-discord-youtube-linux2
 
 1. **Запустить** — выбор интерфейса, GameFilter и стратегии, запуск в терминале;
 2. **Управление сервисом** — установка, удаление, перезапуск системного сервиса;
-3. **Изменить конфигурацию** — редактирование `conf.env`.
+3. **Изменить конфигурацию** — редактирование `conf.env`;
+4. **Управление зависимостями** — загрузка и обновление `nfqws`, `nfqws2`, стратегий;
+5. **Управление ярлыком** — создание или удаление ярлыка в меню приложений;
+6. **Настроить работу без пароля** — NOPASSWD для `nft`/`iptables`, `nfqws`/`nfqws2` и `pkill`;
+7. **Сменить режим ipset** — переключение режима работы списков;
+8. **Конвертировать стратегии** — `.bat` (zapret1 и нативные zapret2) → `.nfqws2`.
 
 ## Конфигурация (`conf.env`)
 
@@ -213,6 +223,87 @@ ZAPRET2_ARGS=(
 # Откат на zapret1
 ./service.sh config set "general_(FAKE_TLS_AUTO_ALT3).bat"
 ```
+
+---
+
+## Конвертация стратегий (`.bat` → `.nfqws2`)
+
+Конвертер `convert_zapret1_to_zapret2.py` доступен через `service.sh`:
+
+```bash
+# Все .bat из zapret-latest -> custom-strategies
+./service.sh convert
+# то же самое явно
+./service.sh convert --all
+
+# Все .bat из клона Flowseal (включая нативные winws2-стратегии)
+./service.sh convert --all --input-dir /path/to/Flowseal/zapret-discord-youtube
+
+# Один файл в указанный путь (--force нужен только для перезаписи)
+./service.sh convert -o custom-strategies/test.nfqws2 \
+    "zapret-latest/general_(FAKE_TLS_AUTO_ALT3).bat"
+
+# Не копировать отсутствующие Lua-файлы и блобы в zapret-latest
+./service.sh convert --all --no-sync-assets
+
+# Справка по команде и все опции конвертера
+./service.sh convert --help
+python3 convert_zapret1_to_zapret2.py --help
+```
+
+Исходные `.bat` не изменяются. Существующий `.nfqws2` по умолчанию не
+перезаписывается — для перезаписи используйте `--force`.
+
+Что поддерживается:
+
+- **старые стратегии zapret1 (`winws.exe`)** — табличная конвертация
+  `--dpi-desync` в `--lua-desync` (`fake`, `multisplit`, `multidisorder`,
+  `fakedsplit`, `hostfakesplit`, `syndata`), TTL/autottl, fooling, `seqovl`,
+  блобы и порты; `syndata`/`wssize` становятся zero-phase действиями до
+  `--payload`; неподдерживаемые опции и действия пропускаются с предупреждением;
+- **нативные стратегии zapret2 (`winws2.exe`)** — определяются по `winws2.exe`,
+  `--lua-desync` или `--wf-tcp-out`/`--wf-udp-out` и не прогоняются через
+  эвристики zapret1:
+  - `--wf-tcp-out`/`--wf-udp-out` и `--wf-tcp`/`--wf-udp` переносятся в
+    `ZAPRET2_TCP_PORTS`/`ZAPRET2_UDP_PORTS`;
+  - `--blob` и `lua/blobs.lua` раскрываются в `ZAPRET2_BLOBS` с путями
+    `@bin/...`;
+  - `%BIN%`, `%LISTS%`, `%LUA%`, переменные YouTube WS из `service.bat` и
+    `utils/youtube_ws.enabled` раскрываются в относительные пути;
+  - `--lua-init` сохраняет существующие Lua-файлы Flowseal
+    (`--lua-init=@lua/...`), отсутствующие custom Lua пропускаются с
+    предупреждением, для `zapret-lib.lua`/`zapret-antidpi.lua` используется
+    fallback на `zapret2-latest/lua`;
+  - `--name` сохраняется в комментарии профиля, `--template`, `--import`,
+    `--out-range`, `--ipcache-*` и другие опции `nfqws2` сохраняются;
+  - между профилями расставляется `--new`, глобальные `--lua-init` переносятся
+    в первый профиль;
+  - действия `--lua-desync`, для которых нет функции в доступных Lua-файлах,
+    пропускаются с предупреждением;
+- **синхронизация runtime-ресурсов**: отсутствующие Lua-файлы и блобы, на
+  которые ссылается стратегия, копируются из `--zapret-dir` в `--runtime-dir`
+  (по умолчанию `zapret-latest`). Существующие файлы **не перезаписываются**;
+  если файл уже есть и отличается, выводится предупреждение. Копирование
+  отключается флагом `--no-sync-assets`;
+- **проверка результата**: после генерации выполняется `nfqws2 --dry-run` во
+  временном sandbox с симлинками и пустыми заглушками пользовательских списков,
+  исходный каталог при этом не изменяется. Флаг `--no-validate` отключает
+  проверку.
+
+Ограничения:
+
+- GameFilter не поддерживается zapret2: профили только с `%GameFilterTCP%`/
+  `%GameFilterUDP%` пропускаются, а эти порты удаляются из глобальных портов —
+  с предупреждениями;
+- Windows-специфичные `--wf-tcp-empty` и прочие WinDivert-фильтры (кроме
+  переноса портовых) пропускаются с предупреждением;
+- полного 1:1 эмулирования Lua-движка zapret1 нет: сложные и редкие действия
+  пропускаются с предупреждениями.
+
+Дополнительные опции конвертера: `--zapret-dir DIR` (каталог с `bin/`,
+`lists/`, `lua/`; по умолчанию берётся каталог входного `.bat`, если там есть
+`bin/` и `lists/`, иначе `zapret-latest`), `--runtime-dir DIR`, `--nfqws2 FILE`,
+`--lua-dir DIR`, `-q/--quiet`.
 
 ---
 
@@ -428,9 +519,10 @@ dinitctl log zapret_discord_youtube
 .
 ├── auto_tune.sh                 # быстрый перебор стратегий (v0.3)
 ├── auto_tune_youtube.sh         # подбор под YouTube
+├── convert_zapret1_to_zapret2.py # конвертер .bat (zapret1/zapret2) -> .nfqws2
 ├── custom-strategies/           # .bat (zapret1) и .nfqws2 (zapret2)
 ├── src/
-│   ├── cli/                     # команды service.sh
+│   ├── cli/                     # команды service.sh (convert.sh и др.)
 │   ├── firewall-backends/       # nftables / iptables
 │   ├── init-backends/           # systemd / OpenRC / runit / s6 / dinit
 │   └── lib/
