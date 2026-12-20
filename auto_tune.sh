@@ -248,7 +248,7 @@ case "$MODE" in
             [[ "$strategy" == general2_* ]] && SELECTED+=("$strategy")
         done
         for strategy in "${ALL_STRATEGIES[@]}"; do
-            [[ "$strategy" == "general_(FAKE_TLS_AUTO_ALT3).bat" ]] && SELECTED+=("$strategy")
+            [[ "$strategy" == "general (FAKE_TLS_AUTO_ALT3).bat" ]] && SELECTED+=("$strategy")
         done
         if [[ ${#SELECTED[@]} -eq 0 ]]; then
             echo -e "${YELLOW}Универсальные стратегии не найдены, тестирую все.${NC}"

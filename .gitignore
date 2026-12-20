@@ -1,5 +1,7 @@
 /zapret-latest/
 /zapret2-latest/
+# Стратегии, сгенерированные конвертером из .bat репозитория Flowseal
+/generated-strategies/
 /nfqws
 /nfqws2
 /zapret/

@@ -7,6 +7,9 @@ HOME_DIR_PATH="$(realpath "$(dirname "$0")")"
 BASE_DIR="$HOME_DIR_PATH"
 CONF_FILE="$HOME_DIR_PATH/conf.env"
 CUSTOM_STRATEGIES_DIR="$HOME_DIR_PATH/custom-strategies"
+# Стратегии, сгенерированные конвертером из .bat репозитория Flowseal.
+# Каталог полностью управляется автоматикой и исключён из git.
+GENERATED_STRATEGIES_DIR="$HOME_DIR_PATH/generated-strategies"
 REPO_DIR="$HOME_DIR_PATH/zapret-latest"
 NFQWS_PATH="$HOME_DIR_PATH/nfqws"
 ZAPRET2_DIR="$HOME_DIR_PATH/zapret2-latest"

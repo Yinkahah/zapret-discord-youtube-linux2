@@ -19,7 +19,7 @@
 # по умолчанию не перезаписывается (для этого нужен --force).
 #
 # Примеры:
-#   ./convert_zapret1_to_zapret2.py "zapret-latest/general_(FAKE_TLS_AUTO_ALT3).bat"
+#   ./convert_zapret1_to_zapret2.py "zapret-latest/general (FAKE_TLS_AUTO_ALT3).bat"
 #   ./convert_zapret1_to_zapret2.py --all
 #   ./convert_zapret1_to_zapret2.py --all --input-dir ../zapret-discord-youtube-new
 #   ./convert_zapret1_to_zapret2.py -o /tmp/test.nfqws2 custom-strategies/general_SIMPLE_FAKE.bat
@@ -2129,7 +2129,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Примеры:\n"
-            "  %(prog)s \"zapret-latest/general_(FAKE_TLS_AUTO_ALT3).bat\"\n"
+            "  %(prog)s \"zapret-latest/general (FAKE_TLS_AUTO_ALT3).bat\"\n"
             "  %(prog)s --all\n"
             "  %(prog)s --all --input-dir ../zapret-discord-youtube-new\n"
             "  %(prog)s -o /tmp/strategy.nfqws2 custom-strategies/general_SIMPLE_FAKE.bat\n"
@@ -2157,8 +2157,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("custom-strategies"),
-        help="каталог для результатов (по умолчанию: custom-strategies)",
+        default=Path("generated-strategies"),
+        help="каталог для результатов (по умолчанию: generated-strategies)",
     )
     parser.add_argument(
         "--zapret-dir",

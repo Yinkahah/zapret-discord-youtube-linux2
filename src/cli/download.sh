@@ -156,6 +156,19 @@ handle_download_deps_command() {
         INTERACTIVE_MODE="$interactive"
         setup_repository "$strat_version"
 
+        # Сразу конвертируем .bat из свежего репозитория Flowseal.
+        # generated-strategies/ исключён из git и всегда является производным
+        # каталогом, поэтому его можно безопасно перегенерировать.
+        echo ""
+        echo "Генерация .nfqws2 из стратегий Flowseal..."
+        if declare -F generate_flowseal_strategies >/dev/null 2>&1; then
+            if ! generate_flowseal_strategies "$REPO_DIR"; then
+                echo "Предупреждение: стратегии Flowseal не сгенерированы, используются прежние."
+            fi
+        else
+            echo "Предупреждение: генератор стратегий недоступен."
+        fi
+
         echo ""
         echo "Зависимости успешно загружены."
     else

@@ -73,20 +73,54 @@ check_conf_file() {
 
     local required_fields=("interface" "gamefiltertcp" "gamefilterudp" "strategy")
     for field in "${required_fields[@]}"; do
-        if ! grep -q "^${field}=[^[:space:]]" "$conf_file"; then
+        if ! grep -qE "^[[:space:]]*${field}[[:space:]]*=[[:space:]]*[^[:space:]]" "$conf_file"; then
             return 1
         fi
     done
 
     # firewall_backend опционален — по умолчанию auto
-    if ! grep -q "^firewall_backend=" "$conf_file"; then
+    if ! grep -qE "^[[:space:]]*firewall_backend[[:space:]]*=" "$conf_file"; then
         echo "firewall_backend=auto" >> "$conf_file"
     fi
 
     return 0
 }
 
-# Загрузка конфигурации из файла
+# Обрезать пробелы и табы по краям строки
+_conf_trim() {
+    local value="$1"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    printf '%s' "$value"
+}
+
+# Разобрать значение из conf.env.
+# Поддерживает кавычки и значения с пробелами (в том числе без кавычек),
+# например: strategy="general (ALT).nfqws2" или strategy=general (ALT).nfqws2.
+_conf_value() {
+    local raw
+    raw=$(_conf_trim "$1")
+
+    if [[ "$raw" == \"* ]]; then
+        # Берём содержимое до закрывающей двойной кавычки.
+        raw="${raw:1}"
+        raw="${raw%%\"*}"
+    elif [[ "$raw" == \'* ]]; then
+        # Берём содержимое до закрывающей одинарной кавычки.
+        raw="${raw:1}"
+        raw="${raw%%\'*}"
+    else
+        # Убираем inline-комментарий: пробел(ы) + #...
+        raw="${raw%%[[:space:]]#*}"
+        raw=$(_conf_trim "$raw")
+    fi
+
+    printf '%s' "$raw"
+}
+
+# Загрузка конфигурации из файла.
+# Конфиг разбирается построчно, без source: это позволяет использовать
+# имена стратегий с пробелами и скобками, в том числе без кавычек.
 load_config() {
     local conf_file="${1:-$CONF_FILE}"
 
@@ -94,10 +128,41 @@ load_config() {
         handle_error "Файл конфигурации $conf_file не найден"
     fi
 
-    source "$conf_file"
+    local line key value
+    local -A values=()
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+
+        # Пропускаем пустые строки и комментарии.
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
+            key="${BASH_REMATCH[1]}"
+            value=$(_conf_value "${BASH_REMATCH[2]}")
+            case "$key" in
+                interface|gamefiltertcp|gamefilterudp|strategy|firewall_backend)
+                    values["$key"]="$value"
+                    ;;
+            esac
+        fi
+    done < "$conf_file"
+
+    interface="${values[interface]:-}"
+    gamefiltertcp="${values[gamefiltertcp]:-}"
+    gamefilterudp="${values[gamefilterudp]:-}"
+    strategy="${values[strategy]:-}"
+    firewall_backend="${values[firewall_backend]:-auto}"
 
     if [[ -z "$interface" ]] || [[ -z "$gamefiltertcp" ]] || [[ -z "$gamefilterudp" ]] || [[ -z "$strategy" ]]; then
         handle_error "Отсутствуют обязательные параметры в конфигурационном файле"
+    fi
+
+    # Приводим имя стратегии к реальному файлу: поддерживаем имена без
+    # расширения, другой регистр и старые underscore-варианты с пробелами.
+    local resolved_strategy
+    if resolved_strategy=$(normalize_strategy "$strategy" 2>/dev/null); then
+        strategy="$resolved_strategy"
     fi
 
     # По умолчанию автоопределение бэкенда
@@ -174,9 +239,11 @@ setup_repository() {
             handle_error "Ошибка при клонировании репозитория. Проверьте, что версия '$version' существует."
     fi
 
-    chmod +x "$BASE_DIR/src/rename_bat.sh"
     rm -rf "$REPO_DIR/.git"
-    "$BASE_DIR/src/rename_bat.sh" || handle_error "Ошибка при переименовании файлов"
+
+    # Имена стратегий Flowseal не переименовываем: пробелы, скобки и
+    # регистр должны сохраняться. Парсер конфига и normalize_strategy
+    # поддерживают такие имена.
 
     # Создаём пользовательские списки (только если в стратегиях есть директория lists)
     if [[ -d "$REPO_DIR/lists" ]]; then
@@ -223,11 +290,17 @@ ensure_config_exists() {
 # Получение списка доступных стратегий (имена файлов)
 # Требует: REPO_DIR, CUSTOM_STRATEGIES_DIR
 get_strategies() {
+    local generated_dir="${GENERATED_STRATEGIES_DIR:-${BASE_DIR:-.}/generated-strategies}"
     {
         # Кастомные стратегии (zapret1 и zapret2)
         if [ -d "$CUSTOM_STRATEGIES_DIR" ]; then
             find "$CUSTOM_STRATEGIES_DIR" -maxdepth 1 -type f \
                 \( -name "*.bat" -o -name "*.nfqws2" \) -printf "%f\n" 2>/dev/null
+        fi
+        # Стратегии, сгенерированные из .bat репозитория Flowseal
+        if [ -d "$generated_dir" ]; then
+            find "$generated_dir" -maxdepth 1 -type f \
+                -name "*.nfqws2" -printf "%f\n" 2>/dev/null
         fi
         # Стратегии из репозитория
         if [ -d "$REPO_DIR" ]; then
@@ -254,37 +327,88 @@ get_strategy_engine() {
     esac
 }
 
+# Ключ для сравнения имён стратегий без учёта регистра, пробелов,
+# подчёркиваний, скобок и расширения.
+_strategy_name_key() {
+    local name="${1,,}"
+    name="${name%.bat}"
+    name="${name%.nfqws2}"
+    name="${name//[() ]/_}"
+    while [[ "$name" == *__* ]]; do
+        name="${name//__/_}"
+    done
+    name="${name#_}"
+    name="${name%_}"
+    printf '%s' "$name"
+}
+
 # Валидация и нормализация названия стратегии
 # Возвращает 0 и выводит нормализованное имя, или 1 при ошибке
 normalize_strategy() {
     local s="$1"
-    local candidate
+    local candidate variant
+    local -a strategies=()
 
-    # Поиск точного совпадения (без regex: в именах есть скобки и другие символы)
-    while IFS= read -r candidate; do
-        if [[ "$candidate" == "$s" || \
-              "$candidate" == "${s}.bat" || \
-              "$candidate" == "${s}.nfqws2" || \
-              "$candidate" == "general_${s}" || \
-              "$candidate" == "general_${s}.bat" || \
-              "$candidate" == "general_${s}.nfqws2" ]]; then
+    mapfile -t strategies < <(get_strategies)
+
+    # 1. Точное совпадение (включая расширение).
+    for candidate in "${strategies[@]}"; do
+        if [[ "$candidate" == "$s" ]]; then
             echo "$candidate"
             return 0
         fi
-    done < <(get_strategies)
+    done
 
-    # Регистронезависимый поиск
-    while IFS= read -r candidate; do
-        if [[ "${candidate,,}" == "${s,,}" || \
-              "${candidate,,}" == "${s,,}.bat" || \
-              "${candidate,,}" == "${s,,}.nfqws2" || \
-              "${candidate,,}" == "general_${s,,}" || \
-              "${candidate,,}" == "general_${s,,}.bat" || \
-              "${candidate,,}" == "general_${s,,}.nfqws2" ]]; then
+    # 2. Совпадение без учёта регистра.
+    for candidate in "${strategies[@]}"; do
+        if [[ "${candidate,,}" == "${s,,}" ]]; then
             echo "$candidate"
             return 0
         fi
-    done < <(get_strategies)
+    done
+
+    # 3. Имя без расширения: сначала пробуем .nfqws2 (zapret2), затем .bat.
+    local -a variants=()
+    if [[ "$s" == *.bat || "$s" == *.nfqws2 ]]; then
+        variants+=("$s" "general_${s}")
+    else
+        variants+=("${s}.nfqws2" "${s}.bat" "general_${s}.nfqws2" "general_${s}.bat")
+    fi
+    # Важно: внешний цикл по вариантам, а не по файлам, иначе .bat
+    # из zapret-latest может выиграть у .nfqws2 только из-за сортировки.
+    for variant in "${variants[@]}"; do
+        for candidate in "${strategies[@]}"; do
+            if [[ "$candidate" == "$variant" || "${candidate,,}" == "${variant,,}" ]]; then
+                echo "$candidate"
+                return 0
+            fi
+        done
+    done
+
+    # 4. Мягкое совпадение: пробелы, подчёркивания, скобки и регистр
+    #    считаются эквивалентными. Это поддерживает старые имена
+    #    (general_(ALT)) и имена Flowseal с пробелами (general (ALT)).
+    local s_key prefer_ext
+    s_key=$(_strategy_name_key "$s")
+    case "$s" in
+        *.bat)    prefer_ext=".bat" ;;
+        *.nfqws2) prefer_ext=".nfqws2" ;;
+        *)        prefer_ext=".nfqws2" ;;
+    esac
+    local fallback=""
+    for candidate in "${strategies[@]}"; do
+        if [[ "$(_strategy_name_key "$candidate")" == "$s_key" ]]; then
+            if [[ "$candidate" == *"$prefer_ext" ]]; then
+                echo "$candidate"
+                return 0
+            fi
+            [[ -z "$fallback" ]] && fallback="$candidate"
+        fi
+    done
+    if [[ -n "$fallback" ]]; then
+        echo "$fallback"
+        return 0
+    fi
 
     return 1
 }
@@ -313,9 +437,12 @@ done
 # Возвращает путь к файлу или пустую строку если не найден
 get_strategy_path() {
     local strategy="$1"
+    local generated_dir="${GENERATED_STRATEGIES_DIR:-${BASE_DIR:-.}/generated-strategies}"
 
     if [ -f "$CUSTOM_STRATEGIES_DIR/$strategy" ]; then
         echo "$CUSTOM_STRATEGIES_DIR/$strategy"
+    elif [ -f "$generated_dir/$strategy" ]; then
+        echo "$generated_dir/$strategy"
     elif [ -f "$REPO_DIR/$strategy" ]; then
         echo "$REPO_DIR/$strategy"
     else
@@ -481,9 +608,18 @@ run_zapret() {
         log "GameFilter выключен"
     fi
 
-    # Получаем путь к стратегии
+    # Получаем путь к стратегии.
+    # Если имя задано без расширения, в другом регистре или в старом
+    # underscore-виде (general_(ALT)), нормализуем его к реальному файлу.
     local strategy_path
     strategy_path=$(get_strategy_path "$strategy")
+    if [ -z "$strategy_path" ]; then
+        local resolved_strategy
+        if resolved_strategy=$(normalize_strategy "$strategy"); then
+            strategy="$resolved_strategy"
+            strategy_path=$(get_strategy_path "$strategy")
+        fi
+    fi
     if [ -z "$strategy_path" ]; then
         handle_error "Указанный файл стратегии $strategy не найден"
     fi

@@ -44,7 +44,12 @@
   и команда `./service.sh convert`: поддерживает старые winws-стратегии и
   нативные winws2-стратегии Flowseal, синхронизирует недостающие Lua-файлы и
   блобы в `zapret-latest` без перезаписи существующих файлов и проверяет
-  результат через `nfqws2 --dry-run`.
+  результат через `nfqws2 --dry-run`. Результаты по умолчанию попадают в
+  `generated-strategies/` — этот каталог исключён из git и автоматически
+  перегенерируется при обновлении Flowseal через `download-deps`.
+- **Имена стратегий с пробелами и скобками** поддерживаются без переименования
+  файлов. Конфиг разбирается построчно, поэтому `strategy=general (ALT).nfqws2`
+  работает и в кавычках, и без них; старые underscore-имена тоже принимаются.
 - **Стратегия по умолчанию `general3`** — `fake TLS + multidisorder:pos=host+1`.
   Этот вариант был общим победителем `blockcheck2` для YouTube, googlevideo
   и Discord на TLS 1.2/1.3.
@@ -177,8 +182,9 @@ GameFilter поддерживается только стратегиями zapr
 
 ## Стратегии zapret2 (`.nfqws2`)
 
-Стратегии лежат в `custom-strategies/` или `zapret-latest/` и имеют расширение
-`.nfqws2`. Это обычные bash-файлы с массивами аргументов `nfqws2`:
+Стратегии лежат в `custom-strategies/`, `generated-strategies/` или
+`zapret-latest/` и имеют расширение `.nfqws2`. Это обычные bash-файлы
+с массивами аргументов `nfqws2`:
 
 ```bash
 ZAPRET2_TCP_PORTS="80,443"
@@ -206,6 +212,27 @@ ZAPRET2_ARGS=(
 - встроенные блобы (`fake_default_tls`, `fake_default_http`,
   `fake_default_quic`) можно использовать без `--blob`.
 
+Имена стратегий могут содержать пробелы, скобки и дефисы — указывайте их
+в кавычках:
+
+```bash
+./service.sh config set "general (ALT).nfqws2"
+./service.sh run -s "general (ALT).nfqws2" -i any
+```
+
+Репозиторий Flowseal клонируется без переименования файлов, поэтому
+`general (ALT).bat` остаётся с пробелами и скобками. Старые underscore-имена
+(`general_(ALT)`, `general_(FAKE_TLS_AUTO_ALT3).nfqws2`) тоже принимаются:
+парсер сам находит соответствующий файл. Если указано имя без расширения,
+сначала выбирается `.nfqws2`, затем `.bat`.
+
+`custom-strategies/` — отслеживаемые git пользовательские стратегии.
+`generated-strategies/` — производный кэш: он создаётся конвертером из
+`.bat`-файлов Flowseal, исключён из git и полностью перезаписывается при
+`./service.sh download-deps`. Правки в этом каталоге будут потеряны; если
+нужна своя версия стратегии, положите её в `custom-strategies/` — она имеет
+приоритет над сгенерированной.
+
 ### Переключение стратегий
 
 ```bash
@@ -220,8 +247,11 @@ ZAPRET2_ARGS=(
 # Исходная портированная стратегия
 ./service.sh config set "general2_(FAKE_TLS_AUTO_ALT3).nfqws2"
 
+# Нативная стратегия Flowseal с пробелами в имени
+./service.sh config set "general (ALT).nfqws2"
+
 # Откат на zapret1
-./service.sh config set "general_(FAKE_TLS_AUTO_ALT3).bat"
+./service.sh config set "general (FAKE_TLS_AUTO_ALT3).bat"
 ```
 
 ---
@@ -231,25 +261,31 @@ ZAPRET2_ARGS=(
 Конвертер `convert_zapret1_to_zapret2.py` доступен через `service.sh`:
 
 ```bash
-# Все .bat из zapret-latest -> custom-strategies
+# Перегенерировать все .bat из zapret-latest -> generated-strategies
 ./service.sh convert
-# то же самое явно
-./service.sh convert --all
+# то же самое через конвертер (нужен --force для перезаписи)
+./service.sh convert --all --force
 
 # Все .bat из клона Flowseal (включая нативные winws2-стратегии)
-./service.sh convert --all --input-dir /path/to/Flowseal/zapret-discord-youtube
+./service.sh convert --all --force --input-dir /path/to/Flowseal/zapret-discord-youtube
 
 # Один файл в указанный путь (--force нужен только для перезаписи)
 ./service.sh convert -o custom-strategies/test.nfqws2 \
-    "zapret-latest/general_(FAKE_TLS_AUTO_ALT3).bat"
+    "zapret-latest/general (FAKE_TLS_AUTO_ALT3).bat"
 
 # Не копировать отсутствующие Lua-файлы и блобы в zapret-latest
-./service.sh convert --all --no-sync-assets
+./service.sh convert --all --force --no-sync-assets
 
 # Справка по команде и все опции конвертера
 ./service.sh convert --help
 python3 convert_zapret1_to_zapret2.py --help
 ```
+
+По умолчанию результаты пишутся в `generated-strategies/` — этот каталог
+исключён из git. При `./service.sh download-deps` конвертация всех `.bat`
+из свежего клона Flowseal выполняется автоматически; новый набор сначала
+собирается во временном каталоге и заменяет старый только после успешной
+проверки.
 
 Исходные `.bat` не изменяются. Существующий `.nfqws2` по умолчанию не
 перезаписывается — для перезаписи используйте `--force`.
@@ -318,7 +354,7 @@ python3 convert_zapret1_to_zapret2.py --help
 
 # Прямые параметры
 ./service.sh run -s "general3_(FAKE_TLS_MULTIDISORDER).nfqws2" -i any
-./service.sh run -s "general_(FAKE_TLS_AUTO_ALT3).bat" -i enp0s3 -gt -gu
+./service.sh run -s "general (FAKE_TLS_AUTO_ALT3).bat" -i enp0s3 -gt -gu
 ```
 
 `run` запускает движок в текущем терминале и блокирует его до `Ctrl+C`.
@@ -520,7 +556,8 @@ dinitctl log zapret_discord_youtube
 ├── auto_tune.sh                 # быстрый перебор стратегий (v0.3)
 ├── auto_tune_youtube.sh         # подбор под YouTube
 ├── convert_zapret1_to_zapret2.py # конвертер .bat (zapret1/zapret2) -> .nfqws2
-├── custom-strategies/           # .bat (zapret1) и .nfqws2 (zapret2)
+├── custom-strategies/           # пользовательские .bat (zapret1) и .nfqws2 (zapret2)
+├── generated-strategies/        # сгенерированные из Flowseal .nfqws2 (gitignored)
 ├── src/
 │   ├── cli/                     # команды service.sh (convert.sh и др.)
 │   ├── firewall-backends/       # nftables / iptables
@@ -534,7 +571,8 @@ dinitctl log zapret_discord_youtube
 ```
 
 Скачанные `zapret-latest/`, `zapret2-latest/`, `nfqws`, `user-lists/`,
-`conf.env` и результаты тестов исключены через `.gitignore`.
+`generated-strategies/`, `conf.env` и результаты тестов исключены через
+`.gitignore`.
 
 ---
 
